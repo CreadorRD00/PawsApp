@@ -594,6 +594,7 @@ async function bootApp(){
     await new Promise(r=>setTimeout(r, 400));
   }
   state.profile = profile || { id: state.user.id, name:'', email: state.user.email, role:'usuario' };
+  state.profile.photo = safeImg(state.profile.photo);
   state.isAdmin = state.profile.role === 'admin';
   buildTabbar();
   await loadAll();
@@ -632,7 +633,7 @@ async function loadAll(){
 
   if(state.isAdmin){
     const usersRes = await sb.from('profiles').select('*').order('created_at', {ascending:false});
-    state.users = usersRes.data || [];
+    state.users = (usersRes.data || []).map(u=>({ ...u, photo: safeImg(u.photo) }));
   }
 
   state.loaded = true;
@@ -640,10 +641,10 @@ async function loadAll(){
 }
 
 // Mapear nombres de columnas (snake_case en DB) a los que usa la interfaz
-function mapPetFromDb(p){ return { id:p.id, name:p.name, type:p.type, breed:p.breed, photo:p.photo, hasChip:p.has_chip, chipNumber:p.chip_number }; }
-function mapVaxFromDb(v){ return { id:v.id, petId:v.pet_id, name:v.name, dateApplied:v.date_applied, nextDose:v.next_dose, photo:v.photo }; }
+function mapPetFromDb(p){ return { id:p.id, name:p.name, type:p.type, breed:p.breed, photo:safeImg(p.photo), hasChip:p.has_chip, chipNumber:p.chip_number }; }
+function mapVaxFromDb(v){ return { id:v.id, petId:v.pet_id, name:v.name, dateApplied:v.date_applied, nextDose:v.next_dose, photo:safeImg(v.photo) }; }
 function mapEventFromDb(e){ return { id:e.id, title:e.title, date:e.date, type:e.type, notes:e.notes }; }
-function mapSponsorFromDb(s){ return { id:s.id, name:s.name, category:s.category, banner:s.banner, link:s.link, phone:s.phone, address:s.address }; }
+function mapSponsorFromDb(s){ return { id:s.id, name:s.name, category:s.category, banner:safeImg(s.banner), link:s.link, phone:s.phone, address:s.address }; }
 
 // ---------- Utilidad: comprimir imagen ----------
 function fileToCompressedDataUrl(file, maxW){
@@ -958,7 +959,7 @@ function renderCalendario(main){
       <div class="event-date-chip"><div class="d">${d.getDate()}</div><div class="m">${d.toLocaleDateString('es-ES',{month:'short'})}</div></div>
       <div style="flex:1">
         <div class="event-title">${icons[ev.type]||'📌'} ${escapeHtml(ev.title)}</div>
-        <div class="event-sub">${ev.type||''}${ev.time? ' · 🕐 '+ev.time.slice(0,5):''}${ev.notes? ' · '+escapeHtml(ev.notes):''}</div>
+        <div class="event-sub">${escapeHtml(ev.type)}${ev.time? ' · 🕐 '+escapeHtml(ev.time.slice(0,5)):''}${ev.notes? ' · '+escapeHtml(ev.notes):''}</div>
         <div style="margin-top:6px;">
           <div style="font-size:11px; color:var(--muted); margin-bottom:4px;">Sincroniza este evento con tu calendario o agenda para tenerlo más presente</div>
           <button class="btn btn-outline btn-sm" onclick="event.stopPropagation(); addToCalendar('${ev.id}')">📲 Sincronizar con mi calendario</button>
@@ -1446,6 +1447,10 @@ function escapeHtml(str){
   return (str||'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 function escapeAttr(str){ return escapeHtml(str); }
+// Solo deja pasar fotos válidas (imagen en base64 o enlace https)
+function safeImg(u){
+  return typeof u==='string' && /^(data:image\/[a-z0-9.+-]+;base64,[a-z0-9+\/=]+|https:\/\/[^\s"'<>\\]+)$/i.test(u) ? u : '';
+}
 function formatDate(d){
   if(!d) return '';
   const dt = new Date(d+'T00:00:00');
