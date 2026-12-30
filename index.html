@@ -321,6 +321,9 @@ nav.tabbar button.active{ color: var(--primary); }
 .tile:active{ transform:scale(.98); }
 .back-btn{ background:none; border:none; color:var(--primary); font-family:'Karla',sans-serif; font-weight:700; font-size:14px; padding:6px 0 10px; cursor:pointer; }
 .rem-chip{ margin-left:auto; flex-shrink:0; font-size:11.5px; font-weight:700; padding:4px 10px; border-radius:20px; background:var(--primary-soft); color:var(--primary); }
+.rem-chip.ok{ background:#e3f4e6; color:#1f7a36; }
+.vax-dates .next.ok{ color:#1f7a36; font-weight:700; }
+.vax-dates .next.soon{ color:#8a5a12; font-weight:700; }
 .rem-chip.due{ background:var(--alert-soft); color:var(--alert); }
 .rem-chip.soon{ background:var(--accent-soft); color:#8a5a12; }
 .menu-row{ display:flex; align-items:center; gap:12px; width:100%; text-align:left; background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:14px; margin-bottom:10px; font-family:'Karla',sans-serif; font-weight:700; font-size:14.5px; color:var(--ink); cursor:pointer; }
@@ -870,7 +873,7 @@ function renderVacunas(main){
         <div class="vax-icon ${due?'due':''}">${due? '⚠️' : '💉'}</div>
         <div class="vax-body">
           <div class="vax-name">${escapeHtml(v.name)}</div>
-          <div class="vax-dates">Aplicada: ${formatDate(v.dateApplied)}${v.nextDose? ` · Próxima: <span class="next ${due?'due':''}">${formatDate(v.nextDose)}</span>`:''}</div>
+          <div class="vax-dates">Aplicada: ${formatDate(v.dateApplied)}${v.nextDose? ` · Próxima: <span class="next ${estado(daysUntil(v.nextDose))}">${formatDate(v.nextDose)}${daysUntil(v.nextDose)<0?' (vencida)':''}</span>`:''}</div>
           ${v.photo? `<span class="vax-photo-link" onclick="viewPhoto('${v.photo.replace(/'/g,"\\'")}')">Ver foto de la tarjeta</span>`:''}
           <div style="margin-top:6px;"><button class="btn btn-outline btn-sm" onclick="openVaxForm('${v.id}')">Editar</button></div>
         </div>
@@ -959,6 +962,7 @@ function renderCalendario(main){
       <div class="event-date-chip"><div class="d">${d.getDate()}</div><div class="m">${d.toLocaleDateString('es-ES',{month:'short'})}</div></div>
       <div style="flex:1">
         <div class="event-title">${icons[ev.type]||'📌'} ${escapeHtml(ev.title)}</div>
+        <span class="rem-chip ${estado(daysUntil(ev.date))}" style="display:inline-block; margin-top:4px;">${eventLabel(daysUntil(ev.date))}</span>
         <div class="event-sub">${escapeHtml(ev.type)}${ev.time? ' · 🕐 '+escapeHtml(ev.time.slice(0,5)):''}${ev.notes? ' · '+escapeHtml(ev.notes):''}</div>
         <div style="margin-top:6px;">
           <div style="font-size:11px; color:var(--muted); margin-bottom:4px;">Sincroniza este evento con tu calendario o agenda para tenerlo más presente</div>
@@ -1340,6 +1344,13 @@ function daysUntil(d){
   const t = new Date(); t.setHours(0,0,0,0);
   return Math.round((new Date(d+'T00:00:00') - t) / 86400000);
 }
+// Semáforo: rojo = hoy o ya pasó, amarillo = 1 a 7 días, verde = más de 7
+function estado(n){ return n<=0 ? 'due' : (n<=7 ? 'soon' : 'ok'); }
+function eventLabel(n){
+  if(n >= 0) return dayLabel(n);
+  const quedan = 5 + n;
+  return quedan > 0 ? `Se borra en ${quedan} día${quedan===1?'':'s'}` : 'Se borrará pronto';
+}
 function dayLabel(n){
   if(n < 0) return `Hace ${-n} día${n===-1?'':'s'}`;
   if(n === 0) return 'Hoy';
@@ -1354,7 +1365,7 @@ function renderRecordatorios(main){
     .filter(v=>!state.vaccines.some(o=>o.id!==v.id && o.petId===v.petId && (o.name||'').trim().toLowerCase()===(v.name||'').trim().toLowerCase() && o.dateApplied > v.dateApplied))
     .map(v=>({v, n:daysUntil(v.nextDose)}))
     .sort((a,b)=>a.n-b.n);
-  const evs = state.events.map(e=>({e, n:daysUntil(e.date)})).filter(x=>x.n>=0).sort((a,b)=>a.n-b.n).slice(0,6);
+  const evs = state.events.map(e=>({e, n:daysUntil(e.date)})).filter(x=>x.n>-5).sort((a,b)=>a.n-b.n).slice(0,6);
   const icons = { 'Cita veterinaria':'🩺','Vacuna':'💉','Paseo':'🐕','Reunión':'🤝' };
 
   let html = '<div class="section-title">Vacunas</div>';
@@ -1368,7 +1379,7 @@ function renderRecordatorios(main){
           <div class="event-title">${escapeHtml(v.name)}${petName(v.petId)? ' · '+escapeHtml(petName(v.petId)) : ''}</div>
           <div class="event-sub">${n<0?'Venció':'Vence'} el ${formatDate(v.nextDose)}</div>
         </div>
-        <span class="rem-chip ${n<0?'due':(n<=14?'soon':'')}">${dayLabel(n)}</span>
+        <span class="rem-chip ${estado(n)}">${n<0?'Vencida':dayLabel(n)}</span>
       </div>`).join('');
   }
   html += '<div class="section-title" style="margin-top:16px;">Citas</div>';
@@ -1382,7 +1393,7 @@ function renderRecordatorios(main){
           <div class="event-title">${escapeHtml(e.title)}</div>
           <div class="event-sub">${formatDate(e.date)}${e.type? ' · '+escapeHtml(e.type):''}</div>
         </div>
-        <span class="rem-chip ${n<=3?'soon':''}">${dayLabel(n)}</span>
+        <span class="rem-chip ${estado(n)}">${eventLabel(n)}</span>
       </div>`).join('');
   }
   html += `
