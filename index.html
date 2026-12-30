@@ -1087,10 +1087,10 @@ function renderPatrocinios(main){
           </div>
           ${state.isAdmin? `<button class="btn btn-outline btn-sm" onclick="openSponsorForm('${s.id}')">Editar</button>`:''}
         </div>
-        ${s.address? `<div class="meta" style="cursor:pointer; color:var(--primary);" onclick="window.open('https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.address)}','_blank')">📍 ${escapeHtml(s.address)}</div>`:''}
+        ${s.address? `<div class="meta" style="cursor:pointer; color:var(--primary);" onclick="window.open('https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.address).replace(/'/g,'%27')}','_blank')">📍 ${escapeHtml(s.address)}</div>`:''}
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          ${s.phone? `<button class="btn btn-outline btn-sm" onclick="window.open('tel:${escapeAttr(s.phone)}','_self')">📞 Llamar</button>`:''}
-          ${s.link? `<button class="btn btn-accent btn-sm" onclick="window.open('${escapeAttr(s.link)}','_blank')">Visitar</button>`:''}
+          ${s.phone? `<button class="btn btn-outline btn-sm" onclick="window.open('tel:${String(s.phone).replace(/[^0-9+*#]/g,'')}','_self')">📞 Llamar</button>`:''}
+          ${safeUrl(s.link)? `<button class="btn btn-accent btn-sm" onclick="window.open('${escapeAttr(safeUrl(s.link))}','_blank','noopener')">Visitar</button>`:''}
         </div>
       </div>`;
     list.appendChild(div);
@@ -1447,6 +1447,13 @@ function escapeHtml(str){
   return (str||'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 function escapeAttr(str){ return escapeHtml(str); }
+// Solo enlaces web (http/https), sin comillas sueltas
+function safeUrl(u){
+  let t = (u||'').trim();
+  if(t && !/^[a-z][a-z0-9+.-]*:/i.test(t)) t = 'https://' + t;
+  try{ const x = new URL(t); return ['http:','https:'].includes(x.protocol) ? x.href.replace(/'/g,'%27') : ''; }
+  catch(e){ return ''; }
+}
 // Solo deja pasar fotos válidas (imagen en base64 o enlace https)
 function safeImg(u){
   return typeof u==='string' && /^(data:image\/[a-z0-9.+-]+;base64,[a-z0-9+\/=]+|https:\/\/[^\s"'<>\\]+)$/i.test(u) ? u : '';
